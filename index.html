@@ -1,0 +1,1536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nexus-Vault</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script>tailwind.config = { darkMode: 'class' }</script>
+  <style>
+    [data-drop] { display:none; position:absolute; z-index:50; }
+    [data-drop].open { display:block; }
+    .modal-bg { display:none; }
+    .modal-bg.open { display:flex; }
+    .group:hover .opacity-0 { opacity: 1; }
+    .spin { animation: spin 1s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .pulse-dot { animation: pulsedot 2s ease-in-out infinite; }
+    @keyframes pulsedot { 0%,100%{opacity:1;} 50%{opacity:0.4;} }
+    .scan-fade { animation: scanfade 0.4s ease-in; }
+    @keyframes scanfade { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+  </style>
+</head>
+<body class="bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white">
+
+<div class="flex h-screen overflow-hidden">
+
+  <!-- Sidebar -->
+  <aside class="w-64 shrink-0 bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 flex flex-col">
+    <div class="p-5 border-b border-gray-200 dark:border-gray-700">
+      <div class="flex items-center space-x-2.5">
+        <div class="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center shrink-0">
+          <i data-lucide="zap" class="w-4 h-4 text-white"></i>
+        </div>
+        <div>
+          <h1 class="text-base font-bold leading-none">Nexus-Vault</h1>
+          <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Arbitrage Intelligence</p>
+        </div>
+      </div>
+    </div>
+    <nav class="flex-1 px-3 py-3 space-y-0.5" id="sidebar-nav"></nav>
+    <div class="p-4 border-t border-gray-200 dark:border-gray-700">
+      <div class="bg-indigo-50 dark:bg-indigo-900/30 rounded-lg p-3">
+        <div class="flex items-center justify-between mb-1">
+          <p class="text-xs font-semibold text-indigo-700 dark:text-indigo-300">Pro Plan</p>
+          <span class="w-2 h-2 bg-green-400 rounded-full pulse-dot"></span>
+        </div>
+        <p class="text-xs text-indigo-600 dark:text-indigo-400">12 markets · Live alerts</p>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main area -->
+  <div class="flex-1 flex flex-col overflow-hidden">
+
+    <!-- Header -->
+    <header class="shrink-0 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-6 py-3.5">
+      <div class="flex items-center justify-end space-x-2">
+
+        <!-- Theme -->
+        <button id="btn-theme" class="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300" aria-label="Toggle theme">
+          <i id="icon-theme" data-lucide="moon" class="w-4 h-4"></i>
+        </button>
+
+        <!-- Notifications -->
+        <div class="relative">
+          <button id="btn-notif" class="relative p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300" aria-label="Notifications">
+            <i data-lucide="bell" class="w-4 h-4"></i>
+            <span id="notif-dot" class="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full"></span>
+          </button>
+          <div id="drop-notif" data-drop class="right-0 top-11 w-80 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg p-4">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-semibold text-sm">Arbitrage Alerts</h3>
+              <button id="btn-notif-read" class="text-xs text-indigo-600 dark:text-indigo-400 hover:underline">Mark all read</button>
+            </div>
+            <hr class="border-gray-200 dark:border-gray-700 mb-3">
+            <div id="notif-list" class="space-y-2 max-h-80 overflow-y-auto"></div>
+          </div>
+        </div>
+
+        <!-- User -->
+        <div class="relative">
+          <button id="btn-user" class="flex items-center space-x-2 p-1 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700">
+            <div class="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center text-white text-sm font-semibold shrink-0">MR</div>
+          </button>
+          <div id="drop-user" data-drop class="right-0 top-11 w-64 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg p-4">
+            <div class="flex items-center space-x-3 mb-3">
+              <div class="w-11 h-11 rounded-full bg-indigo-600 flex items-center justify-center text-white font-semibold">MR</div>
+              <div>
+                <p id="drop-name" class="font-semibold text-sm"></p>
+                <p id="drop-email" class="text-xs text-gray-500 dark:text-gray-400"></p>
+              </div>
+            </div>
+            <hr class="border-gray-200 dark:border-gray-700 mb-3">
+            <div class="space-y-0.5">
+              <button class="w-full flex items-center px-3 py-2 text-sm rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300"><i data-lucide="user" class="w-4 h-4 mr-2"></i>Profile</button>
+              <button class="w-full flex items-center px-3 py-2 text-sm rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300"><i data-lucide="settings" class="w-4 h-4 mr-2"></i>Settings</button>
+              <button class="w-full flex items-center px-3 py-2 text-sm rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300"><i data-lucide="credit-card" class="w-4 h-4 mr-2"></i>Billing</button>
+            </div>
+            <hr class="border-gray-200 dark:border-gray-700 my-3">
+            <button class="w-full flex items-center px-3 py-2 text-sm rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 text-red-600 dark:text-red-400"><i data-lucide="log-out" class="w-4 h-4 mr-2"></i>Sign out</button>
+          </div>
+        </div>
+
+      </div>
+    </header>
+
+    <!-- Page content -->
+    <main class="flex-1 overflow-auto bg-gray-50 dark:bg-gray-900" id="main"></main>
+
+  </div>
+</div>
+
+<!-- Modal -->
+<div id="modal-bg" class="modal-bg fixed inset-0 bg-black/50 z-50 items-center justify-center p-4">
+  <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl w-full max-w-lg mx-auto">
+    <div class="flex items-center justify-between p-6 pb-4">
+      <h3 id="modal-title" class="text-lg font-semibold"></h3>
+      <button onclick="closeModal()" class="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700"><i data-lucide="x" class="w-4 h-4"></i></button>
+    </div>
+    <div id="modal-body" class="px-6 pb-6"></div>
+  </div>
+</div>
+
+<script>
+// ===================== CURRENT USER =====================
+const currentUser = {
+  name: 'Marco Reyes',
+  email: 'marco.reyes@nexusvault.io',
+};
+
+// ===================== MARKETS =====================
+const MARKETS = [
+  { id:'stockx',     name:'StockX',            fee:0.095, focus:['sneakers'] },
+  { id:'ebay',       name:'eBay',               fee:0.129, focus:['watches','sneakers','cards'] },
+  { id:'goat',       name:'GOAT',               fee:0.095, focus:['sneakers'] },
+  { id:'chrono24',   name:'Chrono24',           fee:0.065, focus:['watches'] },
+  { id:'watchbox',   name:'WatchBox',           fee:0.080, focus:['watches'] },
+  { id:'grailed',    name:'Grailed',            fee:0.090, focus:['sneakers','watches'] },
+  { id:'flightclub', name:'Flight Club',        fee:0.095, focus:['sneakers'] },
+  { id:'catawiki',   name:'Catawiki',           fee:0.125, focus:['watches','cards'] },
+  { id:'depop',      name:'Depop',              fee:0.100, focus:['sneakers','cards'] },
+  { id:'whatnot',    name:'Whatnot',            fee:0.080, focus:['cards'] },
+  { id:'cardladder', name:'CardLadder',         fee:0.100, focus:['cards'] },
+  { id:'pwcc',       name:'PWCC Marketplace',   fee:0.150, focus:['cards'] },
+];
+
+// ===================== OPPORTUNITIES =====================
+const OPPORTUNITIES_RAW = [
+  { id:'opp_1',  item:'Rolex Submariner Date 116610LN',          brand:'Rolex',          category:'watches',  condition:'Excellent', buyPlatform:'Catawiki',         buyPrice:9200,  floorPrice:12500, sellPlatform:'Chrono24',        sellFee:0.065, taxes:736,  shipping:130, counterfeitRisk:'Low',  addedAt:'2h ago',  inWatchlist:false },
+  { id:'opp_2',  item:'Nike Air Jordan 1 Retro High OG Chicago', brand:'Nike',           category:'sneakers', condition:'New',       buyPlatform:'eBay',             buyPrice:1850,  floorPrice:2800,  sellPlatform:'StockX',          sellFee:0.095, taxes:148,  shipping:36,  counterfeitRisk:'Medium',addedAt:'4h ago',  inWatchlist:true  },
+  { id:'opp_3',  item:'Charizard Base Set 1st Edition PSA 9',    brand:'Pokemon',        category:'cards',    condition:'PSA 9',    buyPlatform:'Depop',            buyPrice:9500,  floorPrice:13200, sellPlatform:'PWCC Marketplace',sellFee:0.150, taxes:760,  shipping:24,  counterfeitRisk:'Low',  addedAt:'5h ago',  inWatchlist:false },
+  { id:'opp_4',  item:'Patek Philippe Nautilus 5711/1A-010',     brand:'Patek Philippe', category:'watches',  condition:'Very Good', buyPlatform:'Grailed',          buyPrice:94000, floorPrice:135000,sellPlatform:'Chrono24',        sellFee:0.065, taxes:7520, shipping:240, counterfeitRisk:'High', addedAt:'6h ago',  inWatchlist:false },
+  { id:'opp_5',  item:'Nike Dunk Low Retro "Panda"',             brand:'Nike',           category:'sneakers', condition:'New',       buyPlatform:'Depop',            buyPrice:140,   floorPrice:200,   sellPlatform:'StockX',          sellFee:0.095, taxes:11,   shipping:20,  counterfeitRisk:'Low',  addedAt:'7h ago',  inWatchlist:false },
+  { id:'opp_6',  item:'Rolex GMT-Master II 126710BLNR "Batman"', brand:'Rolex',          category:'watches',  condition:'Excellent', buyPlatform:'eBay',             buyPrice:13500, floorPrice:17800, sellPlatform:'Chrono24',        sellFee:0.065, taxes:1080, shipping:170, counterfeitRisk:'Low',  addedAt:'9h ago',  inWatchlist:true  },
+  { id:'opp_7',  item:'Michael Jordan 1986-87 Fleer #57 PSA 8', brand:'Fleer',           category:'cards',    condition:'PSA 8',    buyPlatform:'Whatnot',          buyPrice:1200,  floorPrice:1850,  sellPlatform:'PWCC Marketplace',sellFee:0.150, taxes:96,   shipping:18,  counterfeitRisk:'Low',  addedAt:'11h ago', inWatchlist:false },
+  { id:'opp_8',  item:'Adidas Yeezy Boost 350 V2 "Zebra"',      brand:'Adidas',         category:'sneakers', condition:'New',       buyPlatform:'eBay',             buyPrice:195,   floorPrice:285,   sellPlatform:'GOAT',            sellFee:0.095, taxes:16,   shipping:24,  counterfeitRisk:'Medium',addedAt:'13h ago', inWatchlist:false },
+  { id:'opp_9',  item:'Audemars Piguet Royal Oak 15500ST Blue',  brand:'Audemars Piguet',category:'watches',  condition:'Good',     buyPlatform:'WatchBox',         buyPrice:32000, floorPrice:45000, sellPlatform:'Chrono24',        sellFee:0.065, taxes:2560, shipping:240, counterfeitRisk:'Low',  addedAt:'1d ago',  inWatchlist:false },
+  { id:'opp_10', item:'Messi 2004-05 Topps Chrome RC PSA 10',   brand:'Topps',          category:'cards',    condition:'PSA 10',   buyPlatform:'PWCC',             buyPrice:2800,  floorPrice:4200,  sellPlatform:'CardLadder',      sellFee:0.100, taxes:224,  shipping:20,  counterfeitRisk:'Low',  addedAt:'1d ago',  inWatchlist:false },
+  { id:'opp_11', item:'Nike Air Max 1 Anniversary "University Red"',brand:'Nike',        category:'sneakers', condition:'New',       buyPlatform:'GOAT',             buyPrice:280,   floorPrice:420,   sellPlatform:'StockX',          sellFee:0.095, taxes:22,   shipping:30,  counterfeitRisk:'Low',  addedAt:'1d ago',  inWatchlist:false },
+  { id:'opp_12', item:'Pokemon Charizard VMAX Rainbow PSA 10',   brand:'Pokemon',        category:'cards',    condition:'PSA 10',   buyPlatform:'CardLadder',       buyPrice:310,   floorPrice:460,   sellPlatform:'Whatnot',         sellFee:0.080, taxes:25,   shipping:14,  counterfeitRisk:'Low',  addedAt:'2d ago',  inWatchlist:false },
+];
+
+function calcNetProfit(o) {
+  return Math.round(o.floorPrice * (1 - o.sellFee) - o.buyPrice - o.taxes - o.shipping);
+}
+function calcGrossMargin(o) {
+  return Math.round((o.floorPrice - o.buyPrice) / o.buyPrice * 100);
+}
+function calcBelowFloor(o) {
+  return Math.round((o.floorPrice - o.buyPrice) / o.floorPrice * 100);
+}
+
+// ===================== ALERTS =====================
+const ALERTS_RAW = [
+  { id:'a1', item:'Rolex GMT-Master II "Batman"',    category:'watches',  platform:'eBay',            buyPrice:13500, floorPrice:17800, belowFloor:24.2, time:'2h ago',  unread:true,  counterfeit:false },
+  { id:'a2', item:'Nike Air Jordan 1 Retro Chicago', category:'sneakers', platform:'eBay',            buyPrice:1850,  floorPrice:2800,  belowFloor:33.9, time:'4h ago',  unread:true,  counterfeit:false },
+  { id:'a3', item:'Charizard 1st Edition PSA 9',     category:'cards',    platform:'Depop',           buyPrice:9500,  floorPrice:13200, belowFloor:28.0, time:'5h ago',  unread:true,  counterfeit:false },
+  { id:'a4', item:'Patek Philippe Nautilus 5711/1A', category:'watches',  platform:'Grailed',         buyPrice:94000, floorPrice:135000,belowFloor:30.4, time:'6h ago',  unread:false, counterfeit:true  },
+  { id:'a5', item:'Nike Dunk Low "Panda"',           category:'sneakers', platform:'Depop',           buyPrice:140,   floorPrice:200,   belowFloor:30.0, time:'7h ago',  unread:false, counterfeit:false },
+  { id:'a6', item:'Rolex Submariner 116610LN',       category:'watches',  platform:'Catawiki',        buyPrice:9200,  floorPrice:12500, belowFloor:26.4, time:'9h ago',  unread:false, counterfeit:false },
+  { id:'a7', item:'Michael Jordan 1986 Fleer PSA 8', category:'cards',    platform:'Whatnot',         buyPrice:1200,  floorPrice:1850,  belowFloor:35.1, time:'11h ago', unread:false, counterfeit:false },
+  { id:'a8', item:'Adidas Yeezy 350 V2 Zebra',       category:'sneakers', platform:'eBay',            buyPrice:195,   floorPrice:285,   belowFloor:31.6, time:'13h ago', unread:false, counterfeit:false },
+  { id:'a9', item:'AP Royal Oak 15500ST Blue',        category:'watches',  platform:'WatchBox',        buyPrice:32000, floorPrice:45000, belowFloor:28.9, time:'1d ago',  unread:false, counterfeit:false },
+  { id:'a10',item:'Messi 2004-05 Topps Chrome PSA 10',category:'cards',   platform:'PWCC',            buyPrice:2800,  floorPrice:4200,  belowFloor:33.3, time:'1d ago',  unread:false, counterfeit:false },
+];
+
+// ===================== NOTIFICATIONS =====================
+const NOTIFICATIONS_RAW = [
+  { id:'n1', title:'Rolex GMT "Batman" — 24% below floor', message:'Listed at $13,500 on eBay · Floor: $17,800', time:'2h ago', unread:true,  cat:'watches'  },
+  { id:'n2', title:'Jordan 1 Chicago — 34% below floor',   message:'Listed at $1,850 on eBay · Floor: $2,800',  time:'4h ago', unread:true,  cat:'sneakers' },
+  { id:'n3', title:'Charizard 1st Ed PSA 9 — 28% below',  message:'Listed at $9,500 on Depop · Floor: $13,200', time:'5h ago', unread:true,  cat:'cards'    },
+  { id:'n4', title:'WARNING: High counterfeit risk detected', message:'Patek Philippe Nautilus on Grailed — verify before purchase', time:'6h ago', unread:true, cat:'watches' },
+  { id:'n5', title:'Panda Dunk — 30% below floor',         message:'Listed at $140 on Depop · Floor: $200',     time:'7h ago', unread:false, cat:'sneakers' },
+];
+
+// ===================== WATCHLIST =====================
+const WATCHLIST_RAW = [
+  { id:'w1', item:'Rolex GMT-Master II "Batman" 126710BLNR', category:'watches',  floorPrice:17800, alertThreshold:15000, lastSeen:16900, trend:'down',   addedAt:'Mar 10, 2026' },
+  { id:'w2', item:'Nike Air Jordan 1 Retro High OG Chicago', category:'sneakers', floorPrice:2800,  alertThreshold:2200,  lastSeen:2650,  trend:'up',     addedAt:'Mar 15, 2026' },
+  { id:'w3', item:'Charizard Base Set 1st Edition PSA 9',    category:'cards',    floorPrice:13200, alertThreshold:10500, lastSeen:12800, trend:'up',     addedAt:'Mar 18, 2026' },
+  { id:'w4', item:'Rolex Submariner Date 116610LN',          category:'watches',  floorPrice:12500, alertThreshold:10000, lastSeen:12200, trend:'stable', addedAt:'Mar 20, 2026' },
+  { id:'w5', item:'Audemars Piguet Royal Oak 15500ST',       category:'watches',  floorPrice:45000, alertThreshold:38000, lastSeen:44500, trend:'up',     addedAt:'Mar 22, 2026' },
+];
+
+// ===================== MARKET COMPARISON DATA =====================
+const MARKET_COMPARISON = {
+  rolex_batman: {
+    name: 'Rolex GMT-Master II 126710BLNR "Batman"',
+    category: 'watches',
+    condition: 'Excellent',
+    prices: { chrono24:17800, ebay:16900, watchbox:17200, grailed:15800, catawiki:16500, depop:15400, stockx:null, goat:null, flightclub:null, whatnot:null, cardladder:null, pwcc:null },
+  },
+  jordan1_chicago: {
+    name: 'Nike Air Jordan 1 Retro High OG Chicago (US 10)',
+    category: 'sneakers',
+    condition: 'New',
+    prices: { stockx:2800, flightclub:2900, goat:2720, ebay:2650, whatnot:2600, grailed:2550, depop:1850, chrono24:null, watchbox:null, catawiki:null, cardladder:null, pwcc:null },
+  },
+  charizard_1st: {
+    name: 'Charizard Base Set 1st Edition PSA 9',
+    category: 'cards',
+    condition: 'PSA 9',
+    prices: { pwcc:13200, cardladder:12800, ebay:12500, whatnot:11900, catawiki:11200, depop:9500, stockx:null, goat:null, flightclub:null, grailed:null, chrono24:null, watchbox:null },
+  },
+  rolex_sub: {
+    name: 'Rolex Submariner Date 116610LN',
+    category: 'watches',
+    condition: 'Excellent',
+    prices: { chrono24:12500, watchbox:12200, ebay:11800, grailed:11200, catawiki:10900, depop:10500, stockx:null, goat:null, flightclub:null, whatnot:null, cardladder:null, pwcc:null },
+  },
+};
+
+// ===================== SCAN SCENARIOS =====================
+const SCAN_SCENARIOS = [
+  {
+    label: 'Rolex Submariner Date 116610LN',
+    aiResult: {
+      brand:'Rolex', model:'Submariner Date 116610LN', category:'Watches',
+      condition:'Excellent', year:'2019',
+      authenticityScore:97, counterfeitRisk:'Low',
+      features:['Black ceramic bezel (Cerachrom)','Oyster bracelet with Glidelock clasp','Full set: box, papers, hangtags','Correct case back engravings'],
+    },
+    marketPrices:[
+      { platform:'Chrono24',  price:12500, trend:'up' },
+      { platform:'WatchBox',  price:12200, trend:'stable' },
+      { platform:'eBay',      price:11800, trend:'down' },
+      { platform:'Grailed',   price:11200, trend:'stable' },
+      { platform:'Catawiki',  price:10900, trend:'down' },
+      { platform:'Depop',     price:10500, trend:'down' },
+    ],
+    floorPrice:12500, buyPrice:10500,
+    netProfit:Math.round(12500*0.935-10500-840-130),
+    recommendation:'Buy',
+  },
+  {
+    label: 'Nike Air Jordan 1 Chicago (US 10)',
+    aiResult: {
+      brand:'Nike', model:'Air Jordan 1 Retro High OG "Chicago" 2015', category:'Sneakers',
+      condition:'New', size:'US 10',
+      authenticityScore:94, counterfeitRisk:'Medium',
+      features:['Original box with paper inserts','Nike factory tag intact','Wings logo debossed on ankle','Chicago colorway — White/Black/Varsity Red'],
+    },
+    marketPrices:[
+      { platform:'Flight Club', price:2900, trend:'up' },
+      { platform:'StockX',      price:2800, trend:'up' },
+      { platform:'GOAT',        price:2720, trend:'stable' },
+      { platform:'eBay',        price:2650, trend:'stable' },
+      { platform:'Whatnot',     price:2600, trend:'down' },
+      { platform:'Grailed',     price:2550, trend:'down' },
+      { platform:'Depop',       price:1850, trend:'down' },
+    ],
+    floorPrice:2800, buyPrice:1850,
+    netProfit:Math.round(2800*0.905-1850-148-36),
+    recommendation:'Buy',
+  },
+  {
+    label: 'Patek Philippe Nautilus 5711 (HIGH RISK)',
+    aiResult: {
+      brand:'Patek Philippe', model:'Nautilus 5711/1A-010', category:'Watches',
+      condition:'Very Good', year:'2018',
+      authenticityScore:48, counterfeitRisk:'High',
+      features:['Bezel finish inconsistent — suspect brushing pattern','Movement weight 12% below spec','Dial printing shows micro-bleeding at indices','Serial range inconsistent with stated year'],
+    },
+    marketPrices:[
+      { platform:'Chrono24', price:135000, trend:'up' },
+      { platform:'WatchBox', price:130000, trend:'stable' },
+      { platform:'eBay',     price:128000, trend:'stable' },
+      { platform:'Grailed',  price:94000,  trend:'down' },
+    ],
+    floorPrice:135000, buyPrice:94000,
+    netProfit:null,
+    recommendation:'Skip',
+  },
+  {
+    label: 'Charizard 1st Edition PSA 9',
+    aiResult: {
+      brand:'Pokemon', model:'Charizard Base Set 1st Edition (Holo)', category:'Cards',
+      condition:'PSA 9', certNumber:'28472918',
+      authenticityScore:99, counterfeitRisk:'Low',
+      features:['1st Edition shadow stamp confirmed','PSA-certified slab — verified cert #28472918','No yellowing or surface scratches','Centered print within PSA tolerance'],
+    },
+    marketPrices:[
+      { platform:'PWCC Marketplace', price:13200, trend:'up' },
+      { platform:'CardLadder',       price:12800, trend:'up' },
+      { platform:'eBay',             price:12500, trend:'stable' },
+      { platform:'Whatnot',          price:11900, trend:'stable' },
+      { platform:'Catawiki',         price:11200, trend:'down' },
+      { platform:'Depop',            price:9500,  trend:'down' },
+    ],
+    floorPrice:13200, buyPrice:9500,
+    netProfit:Math.round(13200*0.85-9500-760-24),
+    recommendation:'Buy',
+  },
+];
+
+// ===================== STATE =====================
+const S = {
+  page: 'dashboard',
+  dark: false,
+  oppFilter: 'all',
+  oppSort: 'margin',
+  oppQ: '',
+  alertFilter: 'all',
+  alertCat: 'all',
+  selectedMarketItem: 'rolex_batman',
+  scanResult: null,
+  scanLoading: false,
+  opportunities: OPPORTUNITIES_RAW.map(o => ({ ...o })),
+  alerts: ALERTS_RAW.map(a => ({ ...a })),
+  notifications: NOTIFICATIONS_RAW.map(n => ({ ...n })),
+  watchlist: WATCHLIST_RAW.map(w => ({ ...w })),
+};
+
+// ===================== NAV =====================
+const NAV = [
+  { id:'dashboard',     label:'Dashboard',     icon:'layout-dashboard' },
+  { id:'scanner',       label:'AI Scanner',    icon:'scan-line' },
+  { id:'opportunities', label:'Opportunities', icon:'trending-up' },
+  { id:'markets',       label:'Markets',       icon:'bar-chart-3' },
+  { id:'alerts',        label:'Alerts',        icon:'bell' },
+  { id:'watchlist',     label:'Watchlist',     icon:'bookmark' },
+];
+
+// ===================== CORE =====================
+function icons() { lucide.createIcons(); }
+
+function fmt(n) {
+  if (n >= 1000000) return '$' + (n / 1000000).toFixed(1) + 'M';
+  if (n >= 1000) return '$' + n.toLocaleString();
+  return '$' + n;
+}
+
+function catBadge(cat) {
+  const m = {
+    watches:  'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300',
+    sneakers: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300',
+    cards:    'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-300',
+  };
+  return `<span class="px-2 py-0.5 rounded-full text-xs font-medium ${m[cat] || 'bg-gray-100 text-gray-700'}">${cat.charAt(0).toUpperCase()+cat.slice(1)}</span>`;
+}
+
+function riskBadge(risk) {
+  if (risk === 'High')   return `<span class="flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300"><i data-lucide="alert-triangle" class="w-3 h-3"></i>High</span>`;
+  if (risk === 'Medium') return `<span class="px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-300">Medium</span>`;
+  return `<span class="px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-300">Low</span>`;
+}
+
+function trendIcon(t) {
+  if (t === 'up')     return '<i data-lucide="trending-up" class="w-3 h-3 text-green-500"></i>';
+  if (t === 'down')   return '<i data-lucide="trending-down" class="w-3 h-3 text-red-500"></i>';
+  return '<i data-lucide="minus" class="w-3 h-3 text-gray-400"></i>';
+}
+
+function renderSidebar() {
+  const el = document.getElementById('sidebar-nav');
+  const unreadAlerts = S.alerts.filter(a => a.unread).length;
+  el.innerHTML = NAV.map(n => {
+    const active = S.page === n.id;
+    const cls = active
+      ? 'bg-indigo-50 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300'
+      : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700';
+    const badge = (n.id === 'alerts' && unreadAlerts > 0)
+      ? `<span class="ml-auto text-xs bg-red-500 text-white rounded-full px-1.5 py-0.5 leading-none">${unreadAlerts}</span>`
+      : '';
+    return `<button data-nav="${n.id}" class="w-full flex items-center px-3 py-2 text-sm font-medium rounded-lg transition-colors ${cls}">
+      <i data-lucide="${n.icon}" class="w-4 h-4 mr-3 shrink-0"></i>${n.label}${badge}
+    </button>`;
+  }).join('');
+  icons();
+}
+
+function renderHeader() {
+  document.getElementById('drop-name').textContent = currentUser.name;
+  document.getElementById('drop-email').textContent = currentUser.email;
+  renderNotifications();
+}
+
+function renderNotifications() {
+  const list = document.getElementById('notif-list');
+  list.innerHTML = S.notifications.map(n => `
+    <div class="p-2.5 rounded-lg ${n.unread ? 'bg-indigo-50 dark:bg-indigo-900/20' : 'bg-gray-50 dark:bg-gray-700/50'}">
+      <p class="text-xs font-semibold leading-snug">${n.title}</p>
+      <p class="text-xs text-gray-600 dark:text-gray-300 mt-0.5 leading-snug">${n.message}</p>
+      <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">${n.time}</p>
+    </div>`
+  ).join('');
+  const hasUnread = S.notifications.some(n => n.unread);
+  document.getElementById('notif-dot').style.display = hasUnread ? 'block' : 'none';
+  icons();
+}
+
+function go(page) {
+  S.page = page;
+  closeDrops();
+  renderSidebar();
+  renderPage();
+}
+
+let _dashChart1 = null, _dashChart2 = null;
+
+function renderPage() {
+  const main = document.getElementById('main');
+  // destroy charts if navigating away from dashboard
+  if (S.page !== 'dashboard') {
+    if (_dashChart1) { _dashChart1.destroy(); _dashChart1 = null; }
+    if (_dashChart2) { _dashChart2.destroy(); _dashChart2 = null; }
+  }
+  switch (S.page) {
+    case 'dashboard':     main.innerHTML = dashboardHTML();     afterDashboard();     break;
+    case 'scanner':       main.innerHTML = scannerHTML();       afterScanner();       break;
+    case 'opportunities': main.innerHTML = opportunitiesHTML(); afterOpportunities(); break;
+    case 'markets':       main.innerHTML = marketsHTML();       afterMarkets();       break;
+    case 'alerts':        main.innerHTML = alertsHTML();        afterAlerts();        break;
+    case 'watchlist':     main.innerHTML = watchlistHTML();     afterWatchlist();     break;
+  }
+  icons();
+}
+
+function modal(title, bodyHtml) {
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById('modal-body').innerHTML = bodyHtml;
+  document.getElementById('modal-bg').classList.add('open');
+  icons();
+}
+function closeModal() { document.getElementById('modal-bg').classList.remove('open'); }
+
+function toggleDrop(e, id) {
+  if (e && e.stopPropagation) e.stopPropagation();
+  const el = document.getElementById(id);
+  const wasOpen = el.classList.contains('open');
+  closeDrops();
+  if (!wasOpen) el.classList.add('open');
+}
+function closeDrops() { document.querySelectorAll('[data-drop]').forEach(el => el.classList.remove('open')); }
+
+function toggleTheme() {
+  S.dark = !S.dark;
+  document.documentElement.classList.toggle('dark', S.dark);
+  document.getElementById('icon-theme').setAttribute('data-lucide', S.dark ? 'sun' : 'moon');
+  icons();
+}
+
+// ===================== DASHBOARD =====================
+function dashboardHTML() {
+  const opps = S.opportunities;
+  const totalNetProfit = opps.reduce((s, o) => s + Math.max(0, calcNetProfit(o)), 0);
+  const unreadAlerts = S.alerts.filter(a => a.unread).length;
+  const avgNet = Math.round(totalNetProfit / opps.length);
+  const watchCount = opps.filter(o => o.category === 'watches').length;
+  const sneakCount = opps.filter(o => o.category === 'sneakers').length;
+  const cardCount  = opps.filter(o => o.category === 'cards').length;
+
+  const recentOpps = opps.slice(0, 5).map(o => {
+    const net = calcNetProfit(o);
+    const margin = calcGrossMargin(o);
+    const flagged = o.counterfeitRisk === 'High';
+    return `<div class="flex items-center justify-between py-3 border-b border-gray-100 dark:border-gray-700 last:border-0">
+      <div class="flex items-center gap-3 min-w-0">
+        ${catBadge(o.category)}
+        <div class="min-w-0">
+          <p class="text-sm font-medium truncate">${o.item}</p>
+          <p class="text-xs text-gray-500 dark:text-gray-400">${o.buyPlatform} · ${fmt(o.buyPrice)}</p>
+        </div>
+      </div>
+      <div class="text-right shrink-0 ml-4">
+        ${flagged
+          ? `<span class="text-xs text-red-600 dark:text-red-400 font-medium flex items-center gap-1"><i data-lucide="alert-triangle" class="w-3 h-3"></i>Flagged</span>`
+          : `<p class="text-sm font-semibold text-emerald-600 dark:text-emerald-400">+${fmt(net)}</p>`
+        }
+        <p class="text-xs text-gray-500 dark:text-gray-400">${margin}% margin</p>
+      </div>
+    </div>`;
+  }).join('');
+
+  return `<div class="p-6 max-w-7xl mx-auto">
+    <div class="mb-6">
+      <h1 class="text-2xl font-bold">Dashboard</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">Week of Mar 24 – Mar 26, 2026 · Live across 12 markets</p>
+    </div>
+
+    <!-- KPI Cards -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5">
+        <div class="flex items-center justify-between mb-3">
+          <p class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide">Opps This Week</p>
+          <div class="w-8 h-8 bg-indigo-100 dark:bg-indigo-900/40 rounded-lg flex items-center justify-center">
+            <i data-lucide="trending-up" class="w-4 h-4 text-indigo-600 dark:text-indigo-400"></i>
+          </div>
+        </div>
+        <p class="text-3xl font-bold">47</p>
+        <p class="text-xs text-emerald-600 dark:text-emerald-400 mt-1 flex items-center gap-1"><i data-lucide="arrow-up" class="w-3 h-3"></i>+18% vs last week</p>
+      </div>
+      <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5">
+        <div class="flex items-center justify-between mb-3">
+          <p class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide">Active Alerts</p>
+          <div class="w-8 h-8 bg-red-100 dark:bg-red-900/40 rounded-lg flex items-center justify-center">
+            <i data-lucide="bell" class="w-4 h-4 text-red-600 dark:text-red-400"></i>
+          </div>
+        </div>
+        <p class="text-3xl font-bold">${unreadAlerts}</p>
+        <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Require attention</p>
+      </div>
+      <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5">
+        <div class="flex items-center justify-between mb-3">
+          <p class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide">Avg. Net Profit</p>
+          <div class="w-8 h-8 bg-emerald-100 dark:bg-emerald-900/40 rounded-lg flex items-center justify-center">
+            <i data-lucide="dollar-sign" class="w-4 h-4 text-emerald-600 dark:text-emerald-400"></i>
+          </div>
+        </div>
+        <p class="text-3xl font-bold">${fmt(avgNet)}</p>
+        <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Per opportunity</p>
+      </div>
+      <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5">
+        <div class="flex items-center justify-between mb-3">
+          <p class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide">Total Potential</p>
+          <div class="w-8 h-8 bg-amber-100 dark:bg-amber-900/40 rounded-lg flex items-center justify-center">
+            <i data-lucide="wallet" class="w-4 h-4 text-amber-600 dark:text-amber-400"></i>
+          </div>
+        </div>
+        <p class="text-3xl font-bold">${fmt(totalNetProfit)}</p>
+        <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Across ${opps.length} active opps</p>
+      </div>
+    </div>
+
+    <!-- Charts + Recent -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+      <!-- Line chart -->
+      <div class="lg:col-span-2 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="font-semibold flex items-center gap-2"><i data-lucide="activity" class="w-4 h-4 text-indigo-500"></i>Opportunities Detected</h2>
+          <span class="text-xs text-gray-500 dark:text-gray-400">Last 7 days</span>
+        </div>
+        <div style="height:200px;position:relative;"><canvas id="chart-opps"></canvas></div>
+      </div>
+      <!-- Donut chart -->
+      <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5">
+        <h2 class="font-semibold flex items-center gap-2 mb-4"><i data-lucide="pie-chart" class="w-4 h-4 text-indigo-500"></i>By Category</h2>
+        <div style="height:160px;position:relative;"><canvas id="chart-cats"></canvas></div>
+        <div class="mt-4 space-y-2">
+          <div class="flex items-center justify-between text-sm">
+            <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-blue-500 inline-block"></span><span class="text-gray-600 dark:text-gray-300">Watches</span></div>
+            <span class="font-semibold">${watchCount}</span>
+          </div>
+          <div class="flex items-center justify-between text-sm">
+            <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-green-500 inline-block"></span><span class="text-gray-600 dark:text-gray-300">Sneakers</span></div>
+            <span class="font-semibold">${sneakCount}</span>
+          </div>
+          <div class="flex items-center justify-between text-sm">
+            <div class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-purple-500 inline-block"></span><span class="text-gray-600 dark:text-gray-300">Cards</span></div>
+            <span class="font-semibold">${cardCount}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Recent opportunities + KPI footnote -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="font-semibold flex items-center gap-2"><i data-lucide="clock" class="w-4 h-4 text-indigo-500"></i>Recent Opportunities</h2>
+          <button onclick="go('opportunities')" class="text-xs text-indigo-600 dark:text-indigo-400 hover:underline">View all</button>
+        </div>
+        ${recentOpps}
+      </div>
+      <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5">
+        <h2 class="font-semibold flex items-center gap-2 mb-4"><i data-lucide="bar-chart-2" class="w-4 h-4 text-indigo-500"></i>Performance KPIs</h2>
+        <div class="space-y-4">
+          <div>
+            <div class="flex items-center justify-between text-sm mb-1">
+              <span class="text-gray-600 dark:text-gray-300">Valid opps identified / week</span>
+              <span class="font-semibold">47</span>
+            </div>
+            <div class="h-2 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
+              <div class="h-2 bg-indigo-500 rounded-full" style="width:78%"></div>
+            </div>
+            <p class="text-xs text-gray-400 mt-0.5">Target: 60/week</p>
+          </div>
+          <div>
+            <div class="flex items-center justify-between text-sm mb-1">
+              <span class="text-gray-600 dark:text-gray-300">Alert click-through rate (CTR)</span>
+              <span class="font-semibold">64%</span>
+            </div>
+            <div class="h-2 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
+              <div class="h-2 bg-emerald-500 rounded-full" style="width:64%"></div>
+            </div>
+            <p class="text-xs text-gray-400 mt-0.5">Target: 50%</p>
+          </div>
+          <div>
+            <div class="flex items-center justify-between text-sm mb-1">
+              <span class="text-gray-600 dark:text-gray-300">Research time saved</span>
+              <span class="font-semibold">73%</span>
+            </div>
+            <div class="h-2 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
+              <div class="h-2 bg-amber-500 rounded-full" style="width:73%"></div>
+            </div>
+            <p class="text-xs text-gray-400 mt-0.5">vs. manual research (survey avg.)</p>
+          </div>
+          <div>
+            <div class="flex items-center justify-between text-sm mb-1">
+              <span class="text-gray-600 dark:text-gray-300">Counterfeit warnings issued</span>
+              <span class="font-semibold">3 this week</span>
+            </div>
+            <div class="h-2 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
+              <div class="h-2 bg-red-500 rounded-full" style="width:18%"></div>
+            </div>
+            <p class="text-xs text-gray-400 mt-0.5">6.4% of all scans</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function afterDashboard() {
+  const gridColor = S.dark ? 'rgba(75,85,99,0.4)' : 'rgba(229,231,235,1)';
+  const tickColor = S.dark ? '#9ca3af' : '#6b7280';
+  const ctx1 = document.getElementById('chart-opps');
+  const ctx2 = document.getElementById('chart-cats');
+  if (!ctx1 || !ctx2) return;
+  _dashChart1 = new Chart(ctx1, {
+    type: 'line',
+    data: {
+      labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+      datasets: [{
+        label: 'Opportunities',
+        data: [6, 4, 9, 7, 8, 5, 8],
+        borderColor: '#6366f1',
+        backgroundColor: 'rgba(99,102,241,0.12)',
+        fill: true, tension: 0.4, pointBackgroundColor: '#6366f1', pointRadius: 4,
+      }],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: gridColor }, ticks: { color: tickColor, font: { size: 11 } } },
+        y: { grid: { color: gridColor }, ticks: { color: tickColor, font: { size: 11 }, stepSize: 2 }, min: 0 },
+      },
+    },
+  });
+  _dashChart2 = new Chart(ctx2, {
+    type: 'doughnut',
+    data: {
+      labels: ['Watches', 'Sneakers', 'Cards'],
+      datasets: [{ data: [4, 4, 4], backgroundColor: ['#3b82f6', '#22c55e', '#a855f7'], borderWidth: 0 }],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, cutout: '70%',
+      plugins: { legend: { display: false } },
+    },
+  });
+}
+
+// ===================== SCANNER =====================
+function scannerHTML() {
+  const res = S.scanResult;
+  const exampleBtns = SCAN_SCENARIOS.map((s, i) =>
+    `<button onclick="runScan(${i})" class="flex items-center px-3 py-1.5 text-xs border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 whitespace-nowrap">${s.label}</button>`
+  ).join('');
+
+  let resultHTML = '';
+  if (S.scanLoading) {
+    resultHTML = `<div class="flex flex-col items-center justify-center py-16 text-gray-500 dark:text-gray-400">
+      <i data-lucide="loader-2" class="w-10 h-10 spin mb-4 text-indigo-500"></i>
+      <p class="font-medium">Analyzing item...</p>
+      <p class="text-sm mt-1">Querying 12 markets · Running AI authenticity check</p>
+    </div>`;
+  } else if (res) {
+    const r = res.aiResult;
+    const isSkip = res.recommendation === 'Skip';
+    const scoreColor = r.authenticityScore >= 80 ? 'text-emerald-600 dark:text-emerald-400' : r.authenticityScore >= 60 ? 'text-amber-600' : 'text-red-600 dark:text-red-400';
+    const scoreBg   = r.authenticityScore >= 80 ? 'bg-emerald-500' : r.authenticityScore >= 60 ? 'bg-amber-500' : 'bg-red-500';
+
+    const priceRows = res.marketPrices.map(p => {
+      const isFloor = p.price === res.floorPrice;
+      return `<tr class="border-b border-gray-100 dark:border-gray-700 last:border-0">
+        <td class="py-2 text-sm text-gray-700 dark:text-gray-300">${p.platform}</td>
+        <td class="py-2 text-sm font-semibold text-right">${fmt(p.price)}</td>
+        <td class="py-2 text-right">${trendIcon(p.trend)}</td>
+        <td class="py-2 text-right">
+          ${isFloor ? '<span class="text-xs bg-indigo-100 dark:bg-indigo-900 text-indigo-700 dark:text-indigo-300 px-1.5 py-0.5 rounded font-medium">Floor</span>' : ''}
+        </td>
+      </tr>`;
+    }).join('');
+
+    resultHTML = `<div class="scan-fade space-y-5">
+      <!-- Item ID -->
+      <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5">
+        <div class="flex items-start justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2 mb-1">
+              ${catBadge(r.category.toLowerCase())}
+              ${riskBadge(r.counterfeitRisk)}
+              <span class="text-xs text-gray-500 dark:text-gray-400">${r.condition}${r.size ? ' · ' + r.size : ''}${r.certNumber ? ' · Cert #' + r.certNumber : ''}</span>
+            </div>
+            <h3 class="text-lg font-bold">${r.brand} ${r.model}</h3>
+            ${r.year ? `<p class="text-sm text-gray-500 dark:text-gray-400 mt-0.5">Year: ${r.year}</p>` : ''}
+          </div>
+          <div class="text-right shrink-0">
+            <p class="text-xs text-gray-500 dark:text-gray-400 mb-1">Authenticity Score</p>
+            <p class="text-3xl font-bold ${scoreColor}">${r.authenticityScore}%</p>
+            <div class="h-1.5 w-24 bg-gray-200 dark:bg-gray-700 rounded-full mt-1 overflow-hidden">
+              <div class="h-1.5 ${scoreBg} rounded-full" style="width:${r.authenticityScore}%"></div>
+            </div>
+          </div>
+        </div>
+        ${r.counterfeitRisk === 'High' ? `
+        <div class="mt-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg flex items-start gap-2">
+          <i data-lucide="alert-triangle" class="w-4 h-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5"></i>
+          <div>
+            <p class="text-sm font-semibold text-red-700 dark:text-red-300">High Counterfeit Probability Detected</p>
+            <p class="text-xs text-red-600 dark:text-red-400 mt-0.5">AI analysis indicates a ${100 - r.authenticityScore}% likelihood this item is not authentic. Do not purchase.</p>
+          </div>
+        </div>` : ''}
+        <div class="mt-4 grid grid-cols-2 gap-2">
+          ${r.features.map(f => `<div class="flex items-start gap-1.5 text-xs text-gray-600 dark:text-gray-300"><i data-lucide="${r.counterfeitRisk === 'High' ? 'x-circle' : 'check-circle-2'}" class="w-3.5 h-3.5 ${r.counterfeitRisk === 'High' ? 'text-red-500' : 'text-emerald-500'} shrink-0 mt-0.5"></i>${f}</div>`).join('')}
+        </div>
+      </div>
+
+      <!-- Market prices -->
+      <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5">
+        <h3 class="font-semibold flex items-center gap-2 mb-3"><i data-lucide="bar-chart-3" class="w-4 h-4 text-indigo-500"></i>Market Prices (${res.marketPrices.length} markets)</h3>
+        <table class="w-full">
+          <thead><tr class="text-xs text-gray-400 dark:text-gray-500 border-b border-gray-100 dark:border-gray-700">
+            <th class="pb-2 text-left font-medium">Platform</th>
+            <th class="pb-2 text-right font-medium">Price</th>
+            <th class="pb-2 text-right font-medium">Trend</th>
+            <th class="pb-2"></th>
+          </tr></thead>
+          <tbody>${priceRows}</tbody>
+        </table>
+        <div class="mt-3 p-3 bg-indigo-50 dark:bg-indigo-900/20 rounded-lg flex items-center justify-between">
+          <span class="text-sm font-medium text-indigo-700 dark:text-indigo-300">Market Floor Price</span>
+          <span class="text-xl font-bold text-indigo-700 dark:text-indigo-300">${fmt(res.floorPrice)}</span>
+        </div>
+      </div>
+
+      <!-- Profit analysis -->
+      ${!isSkip ? `
+      <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5">
+        <h3 class="font-semibold flex items-center gap-2 mb-3"><i data-lucide="calculator" class="w-4 h-4 text-indigo-500"></i>Net Profit Estimate</h3>
+        <div class="space-y-2 text-sm">
+          <div class="flex justify-between"><span class="text-gray-600 dark:text-gray-300">Buy price (current listing)</span><span class="font-medium">${fmt(res.buyPrice)}</span></div>
+          <div class="flex justify-between"><span class="text-gray-600 dark:text-gray-300">Market floor (sell target)</span><span class="font-medium">${fmt(res.floorPrice)}</span></div>
+          <div class="flex justify-between text-gray-400 dark:text-gray-500 text-xs"><span>Platform sell fee + shipping + taxes (est.)</span><span>− ${fmt(res.floorPrice - res.buyPrice - res.netProfit)}</span></div>
+          <hr class="border-gray-200 dark:border-gray-700">
+          <div class="flex justify-between font-bold text-base">
+            <span>Estimated Net Profit</span>
+            <span class="text-emerald-600 dark:text-emerald-400">+${fmt(res.netProfit)}</span>
+          </div>
+          <div class="flex justify-between text-xs text-gray-400">
+            <span>Gross margin</span>
+            <span>${Math.round((res.floorPrice - res.buyPrice) / res.buyPrice * 100)}% above buy price</span>
+          </div>
+        </div>
+        <div class="mt-4 flex gap-2">
+          <button onclick="addScanToWatchlist()" class="flex-1 flex items-center justify-center gap-2 px-4 py-2 text-sm border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700"><i data-lucide="bookmark-plus" class="w-4 h-4"></i>Add to Watchlist</button>
+          <button onclick="go('opportunities')" class="flex-1 flex items-center justify-center gap-2 px-4 py-2 text-sm bg-indigo-600 text-white rounded-lg hover:bg-indigo-700"><i data-lucide="trending-up" class="w-4 h-4"></i>View All Opportunities</button>
+        </div>
+      </div>` : `
+      <div class="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl p-5 text-center">
+        <i data-lucide="ban" class="w-8 h-8 text-red-500 mx-auto mb-2"></i>
+        <p class="font-semibold text-red-700 dark:text-red-300">Recommendation: Skip</p>
+        <p class="text-sm text-red-600 dark:text-red-400 mt-1">High counterfeit risk detected. This item is not recommended for purchase.</p>
+      </div>`}
+    </div>`;
+  } else {
+    resultHTML = `<div class="text-center py-16 text-gray-400 dark:text-gray-500">
+      <i data-lucide="scan-line" class="w-12 h-12 mx-auto mb-4 opacity-40"></i>
+      <p class="font-medium text-gray-500 dark:text-gray-400">Ready to scan</p>
+      <p class="text-sm mt-1">Paste a listing URL or select an example above</p>
+    </div>`;
+  }
+
+  return `<div class="p-6 max-w-4xl mx-auto">
+    <div class="mb-6">
+      <h1 class="text-2xl font-bold">AI Scanner</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">Identify collectibles from a URL or link · AI-powered authentication + market aggregation</p>
+    </div>
+    <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 mb-5">
+      <label class="block text-sm font-medium mb-2">Listing URL or product link</label>
+      <div class="flex gap-2">
+        <input id="scan-input" type="url" placeholder="https://www.ebay.com/itm/... or paste any marketplace link"
+          class="flex-1 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm bg-white dark:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:text-white" />
+        <button id="btn-scan" onclick="runScan(null)" class="flex items-center gap-2 px-4 py-2 text-sm bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 shrink-0">
+          <i data-lucide="zap" class="w-4 h-4"></i>Analyze
+        </button>
+      </div>
+      <div class="mt-3">
+        <p class="text-xs text-gray-500 dark:text-gray-400 mb-2">Quick examples:</p>
+        <div class="flex flex-wrap gap-2">${exampleBtns}</div>
+      </div>
+    </div>
+    <div id="scan-result">${resultHTML}</div>
+  </div>`;
+}
+
+let _scanTimer = null;
+function afterScanner() {
+  // nothing extra needed; inline onclick handlers used
+}
+
+function runScan(scenarioIdx) {
+  const idx = scenarioIdx !== null ? scenarioIdx : Math.floor(Math.random() * SCAN_SCENARIOS.length);
+  S.scanLoading = true;
+  S.scanResult = null;
+  const resultEl = document.getElementById('scan-result');
+  if (resultEl) {
+    resultEl.innerHTML = `<div class="flex flex-col items-center justify-center py-16 text-gray-500 dark:text-gray-400">
+      <i data-lucide="loader-2" class="w-10 h-10 spin mb-4 text-indigo-500"></i>
+      <p class="font-medium">Analyzing item...</p>
+      <p class="text-sm mt-1">Querying 12 markets · Running AI authenticity check</p>
+    </div>`;
+    icons();
+  }
+  if (_scanTimer) clearTimeout(_scanTimer);
+  _scanTimer = setTimeout(() => {
+    S.scanLoading = false;
+    S.scanResult = SCAN_SCENARIOS[idx];
+    const el = document.getElementById('scan-result');
+    if (el) {
+      // re-render only the result portion
+      const res = S.scanResult;
+      const r = res.aiResult;
+      const isSkip = res.recommendation === 'Skip';
+      const scoreColor = r.authenticityScore >= 80 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400';
+      const scoreBg   = r.authenticityScore >= 80 ? 'bg-emerald-500' : 'bg-red-500';
+      const priceRows = res.marketPrices.map(p => {
+        const isFloor = p.price === res.floorPrice;
+        return `<tr class="border-b border-gray-100 dark:border-gray-700 last:border-0">
+          <td class="py-2 text-sm text-gray-700 dark:text-gray-300">${p.platform}</td>
+          <td class="py-2 text-sm font-semibold text-right">${fmt(p.price)}</td>
+          <td class="py-2 text-right">${trendIcon(p.trend)}</td>
+          <td class="py-2 text-right">${isFloor ? '<span class="text-xs bg-indigo-100 dark:bg-indigo-900 text-indigo-700 dark:text-indigo-300 px-1.5 py-0.5 rounded font-medium">Floor</span>' : ''}</td>
+        </tr>`;
+      }).join('');
+
+      el.innerHTML = `<div class="scan-fade space-y-5">
+        <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5">
+          <div class="flex items-start justify-between gap-4">
+            <div>
+              <div class="flex items-center gap-2 mb-1">${catBadge(r.category.toLowerCase())} ${riskBadge(r.counterfeitRisk)} <span class="text-xs text-gray-500 dark:text-gray-400">${r.condition}${r.size ? ' · ' + r.size : ''}${r.certNumber ? ' · Cert #' + r.certNumber : ''}</span></div>
+              <h3 class="text-lg font-bold">${r.brand} ${r.model}</h3>
+              ${r.year ? `<p class="text-sm text-gray-500 dark:text-gray-400 mt-0.5">Year: ${r.year}</p>` : ''}
+            </div>
+            <div class="text-right shrink-0">
+              <p class="text-xs text-gray-500 dark:text-gray-400 mb-1">Authenticity Score</p>
+              <p class="text-3xl font-bold ${scoreColor}">${r.authenticityScore}%</p>
+              <div class="h-1.5 w-24 bg-gray-200 dark:bg-gray-700 rounded-full mt-1 overflow-hidden">
+                <div class="h-1.5 ${scoreBg} rounded-full" style="width:${r.authenticityScore}%"></div>
+              </div>
+            </div>
+          </div>
+          ${r.counterfeitRisk === 'High' ? `
+          <div class="mt-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg flex items-start gap-2">
+            <i data-lucide="alert-triangle" class="w-4 h-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5"></i>
+            <div>
+              <p class="text-sm font-semibold text-red-700 dark:text-red-300">High Counterfeit Probability Detected</p>
+              <p class="text-xs text-red-600 dark:text-red-400 mt-0.5">AI analysis indicates a ${100-r.authenticityScore}% likelihood this item is not authentic. Do not purchase.</p>
+            </div>
+          </div>` : ''}
+          <div class="mt-4 grid grid-cols-2 gap-2">
+            ${r.features.map(f => `<div class="flex items-start gap-1.5 text-xs text-gray-600 dark:text-gray-300"><i data-lucide="${r.counterfeitRisk==='High'?'x-circle':'check-circle-2'}" class="w-3.5 h-3.5 ${r.counterfeitRisk==='High'?'text-red-500':'text-emerald-500'} shrink-0 mt-0.5"></i>${f}</div>`).join('')}
+          </div>
+        </div>
+        <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5">
+          <h3 class="font-semibold flex items-center gap-2 mb-3"><i data-lucide="bar-chart-3" class="w-4 h-4 text-indigo-500"></i>Market Prices (${res.marketPrices.length} markets)</h3>
+          <table class="w-full"><thead><tr class="text-xs text-gray-400 border-b border-gray-100 dark:border-gray-700"><th class="pb-2 text-left font-medium">Platform</th><th class="pb-2 text-right font-medium">Price</th><th class="pb-2 text-right font-medium">Trend</th><th class="pb-2"></th></tr></thead><tbody>${priceRows}</tbody></table>
+          <div class="mt-3 p-3 bg-indigo-50 dark:bg-indigo-900/20 rounded-lg flex items-center justify-between">
+            <span class="text-sm font-medium text-indigo-700 dark:text-indigo-300">Market Floor Price</span>
+            <span class="text-xl font-bold text-indigo-700 dark:text-indigo-300">${fmt(res.floorPrice)}</span>
+          </div>
+        </div>
+        ${!isSkip ? `
+        <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5">
+          <h3 class="font-semibold flex items-center gap-2 mb-3"><i data-lucide="calculator" class="w-4 h-4 text-indigo-500"></i>Net Profit Estimate</h3>
+          <div class="space-y-2 text-sm">
+            <div class="flex justify-between"><span class="text-gray-600 dark:text-gray-300">Buy price (current listing)</span><span class="font-medium">${fmt(res.buyPrice)}</span></div>
+            <div class="flex justify-between"><span class="text-gray-600 dark:text-gray-300">Market floor (sell target)</span><span class="font-medium">${fmt(res.floorPrice)}</span></div>
+            <div class="flex justify-between text-gray-400 text-xs"><span>Platform fee + shipping + taxes (est.)</span><span>− ${fmt(res.floorPrice - res.buyPrice - res.netProfit)}</span></div>
+            <hr class="border-gray-200 dark:border-gray-700">
+            <div class="flex justify-between font-bold text-base"><span>Estimated Net Profit</span><span class="text-emerald-600 dark:text-emerald-400">+${fmt(res.netProfit)}</span></div>
+            <div class="flex justify-between text-xs text-gray-400"><span>Gross margin</span><span>${Math.round((res.floorPrice - res.buyPrice) / res.buyPrice * 100)}% above buy price</span></div>
+          </div>
+          <div class="mt-4 flex gap-2">
+            <button onclick="addScanToWatchlist()" class="flex-1 flex items-center justify-center gap-2 px-4 py-2 text-sm border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700"><i data-lucide="bookmark-plus" class="w-4 h-4"></i>Add to Watchlist</button>
+            <button onclick="go('opportunities')" class="flex-1 flex items-center justify-center gap-2 px-4 py-2 text-sm bg-indigo-600 text-white rounded-lg hover:bg-indigo-700"><i data-lucide="trending-up" class="w-4 h-4"></i>View All Opportunities</button>
+          </div>
+        </div>` : `
+        <div class="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl p-5 text-center">
+          <i data-lucide="ban" class="w-8 h-8 text-red-500 mx-auto mb-2"></i>
+          <p class="font-semibold text-red-700 dark:text-red-300">Recommendation: Skip</p>
+          <p class="text-sm text-red-600 dark:text-red-400 mt-1">High counterfeit risk detected. This item is not recommended for purchase.</p>
+        </div>`}
+      </div>`;
+      icons();
+    }
+  }, 1600);
+}
+
+function addScanToWatchlist() {
+  if (!S.scanResult) return;
+  const r = S.scanResult.aiResult;
+  const already = S.watchlist.some(w => w.item.includes(r.model.split(' ').slice(0,3).join(' ')));
+  if (already) { alert('Already in your watchlist.'); return; }
+  S.watchlist.unshift({
+    id: 'w_scan_' + Date.now(),
+    item: r.brand + ' ' + r.model,
+    category: r.category.toLowerCase(),
+    floorPrice: S.scanResult.floorPrice,
+    alertThreshold: Math.round(S.scanResult.floorPrice * 0.8),
+    lastSeen: S.scanResult.floorPrice,
+    trend: 'stable',
+    addedAt: 'Just now',
+  });
+  modal('Added to Watchlist', `<div class="space-y-3">
+    <div class="p-3 bg-emerald-50 dark:bg-emerald-900/20 rounded-lg flex items-center gap-2">
+      <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-600 dark:text-emerald-400"></i>
+      <p class="text-sm font-medium text-emerald-700 dark:text-emerald-300">${r.brand} ${r.model} added to watchlist</p>
+    </div>
+    <p class="text-sm text-gray-600 dark:text-gray-300">Alert threshold set at ${fmt(Math.round(S.scanResult.floorPrice * 0.8))} (20% below floor). You'll be notified when a listing hits this price.</p>
+    <div class="flex justify-end gap-2">
+      <button onclick="closeModal()" class="px-4 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700">Close</button>
+      <button onclick="closeModal();go('watchlist')" class="px-4 py-2 text-sm bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">View Watchlist</button>
+    </div>
+  </div>`);
+}
+
+// ===================== OPPORTUNITIES =====================
+function opportunitiesHTML() {
+  let opps = S.opportunities.filter(o => S.oppFilter === 'all' || o.category === S.oppFilter);
+  if (S.oppQ) {
+    const q = S.oppQ.toLowerCase();
+    opps = opps.filter(o => o.item.toLowerCase().includes(q) || o.brand.toLowerCase().includes(q) || o.buyPlatform.toLowerCase().includes(q));
+  }
+  opps = opps.slice().sort((a, b) => {
+    if (S.oppSort === 'margin') return calcGrossMargin(b) - calcGrossMargin(a);
+    if (S.oppSort === 'profit') return calcNetProfit(b) - calcNetProfit(a);
+    if (S.oppSort === 'price')  return a.buyPrice - b.buyPrice;
+    return 0;
+  });
+
+  const catFilters = ['all','watches','sneakers','cards'].map(c => {
+    const active = S.oppFilter === c;
+    const cls = active ? 'bg-indigo-600 text-white' : 'border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700';
+    return `<button onclick="setOppFilter('${c}')" class="px-3 py-1.5 text-sm rounded-lg transition-colors ${cls}">${c === 'all' ? 'All' : c.charAt(0).toUpperCase()+c.slice(1)}</button>`;
+  }).join('');
+
+  const sortOpts = [
+    { v:'margin', l:'Best Margin' },
+    { v:'profit', l:'Highest Profit' },
+    { v:'price',  l:'Lowest Price' },
+  ].map(o => `<button onclick="setOppSort('${o.v}');closeDrops()" class="block w-full text-left px-4 py-2 text-sm hover:bg-gray-100 dark:hover:bg-gray-700 ${S.oppSort===o.v?'text-indigo-600 dark:text-indigo-400 font-medium':''}">${o.l}</button>`).join('');
+
+  const rows = opps.length === 0
+    ? `<tr><td colspan="7" class="py-12 text-center text-gray-400 dark:text-gray-500">
+        <i data-lucide="search-x" class="w-8 h-8 mx-auto mb-2 opacity-50"></i>
+        <p>No opportunities match your filter</p>
+      </td></tr>`
+    : opps.map(o => {
+        const net = calcNetProfit(o);
+        const margin = calcGrossMargin(o);
+        const below = calcBelowFloor(o);
+        return `<tr class="border-b border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/40 transition-colors">
+          <td class="px-4 py-3">
+            <div class="flex items-center gap-2">
+              ${catBadge(o.category)}
+              <div>
+                <p class="text-sm font-medium leading-snug">${o.item}</p>
+                <p class="text-xs text-gray-400 dark:text-gray-500">${o.brand} · ${o.condition}${o.size ? ' · ' + o.size : ''}</p>
+              </div>
+            </div>
+          </td>
+          <td class="px-4 py-3 text-sm">
+            <p class="font-semibold">${fmt(o.buyPrice)}</p>
+            <p class="text-xs text-gray-400">${o.buyPlatform}</p>
+          </td>
+          <td class="px-4 py-3 text-sm">
+            <p class="font-semibold text-indigo-600 dark:text-indigo-400">${fmt(o.floorPrice)}</p>
+            <p class="text-xs text-gray-400">${below}% below floor</p>
+          </td>
+          <td class="px-4 py-3 text-sm font-bold ${net > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500'}">
+            ${net > 0 ? '+' : ''}${fmt(net)}
+          </td>
+          <td class="px-4 py-3">
+            <span class="px-2 py-0.5 rounded-full text-xs font-semibold ${margin >= 30 ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-300'}">${margin}%</span>
+          </td>
+          <td class="px-4 py-3">${riskBadge(o.counterfeitRisk)}</td>
+          <td class="px-4 py-3">
+            <div class="flex items-center gap-1.5">
+              <button onclick="viewOpp('${o.id}')" class="p-1.5 rounded hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-500 dark:text-gray-400" title="View detail"><i data-lucide="eye" class="w-3.5 h-3.5"></i></button>
+              <button onclick="toggleWatchlistFromOpp('${o.id}')" class="p-1.5 rounded hover:bg-gray-200 dark:hover:bg-gray-600 ${o.inWatchlist ? 'text-indigo-500' : 'text-gray-400'}" title="${o.inWatchlist ? 'Remove from watchlist' : 'Add to watchlist'}"><i data-lucide="${o.inWatchlist ? 'bookmark-check' : 'bookmark'}" class="w-3.5 h-3.5"></i></button>
+            </div>
+          </td>
+        </tr>`;
+      }).join('');
+
+  return `<div class="p-6 max-w-7xl mx-auto">
+    <div class="mb-6">
+      <h1 class="text-2xl font-bold">Opportunities</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">${S.opportunities.length} active arbitrage opportunities · Updated live across 12 markets</p>
+    </div>
+    <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700">
+      <!-- Toolbar -->
+      <div class="flex items-center justify-between gap-3 p-4 border-b border-gray-200 dark:border-gray-700 flex-wrap">
+        <div class="flex items-center gap-2 flex-wrap">
+          ${catFilters}
+        </div>
+        <div class="flex items-center gap-2">
+          <div class="relative">
+            <i data-lucide="search" class="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+            <input id="opp-search" type="text" placeholder="Search items..." value="${S.oppQ}"
+              class="pl-8 pr-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-48" />
+          </div>
+          <div class="relative">
+            <button onclick="toggleDrop(event,'drop-oppsort')" class="flex items-center gap-2 px-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700">
+              <i data-lucide="arrow-up-down" class="w-3.5 h-3.5"></i>Sort
+            </button>
+            <div id="drop-oppsort" data-drop class="right-0 top-9 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg py-1 w-44">${sortOpts}</div>
+          </div>
+        </div>
+      </div>
+      <!-- Table -->
+      <div class="overflow-x-auto">
+        <table class="w-full">
+          <thead>
+            <tr class="text-xs text-gray-400 dark:text-gray-500 border-b border-gray-100 dark:border-gray-700">
+              <th class="px-4 py-3 text-left font-medium">Item</th>
+              <th class="px-4 py-3 text-left font-medium">Buy Price</th>
+              <th class="px-4 py-3 text-left font-medium">Floor Price</th>
+              <th class="px-4 py-3 text-left font-medium">Net Profit</th>
+              <th class="px-4 py-3 text-left font-medium">Margin</th>
+              <th class="px-4 py-3 text-left font-medium">Risk</th>
+              <th class="px-4 py-3 text-left font-medium">Actions</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+      ${opps.length > 0 ? `<div class="px-4 py-3 border-t border-gray-100 dark:border-gray-700 text-xs text-gray-400 dark:text-gray-500">Showing ${opps.length} of ${S.opportunities.length} opportunities · Fees, taxes and shipping deducted in net profit calculation</div>` : ''}
+    </div>
+  </div>`;
+}
+
+function afterOpportunities() {
+  const searchEl = document.getElementById('opp-search');
+  if (searchEl) {
+    searchEl.addEventListener('input', e => { S.oppQ = e.target.value; renderPage(); });
+    searchEl.addEventListener('click', e => e.stopPropagation());
+  }
+}
+
+function setOppFilter(f) { S.oppFilter = f; S.oppQ = ''; renderPage(); }
+function setOppSort(s) { S.oppSort = s; renderPage(); }
+
+function viewOpp(id) {
+  const o = S.opportunities.find(x => x.id === id);
+  if (!o) return;
+  const net = calcNetProfit(o);
+  const margin = calcGrossMargin(o);
+  modal(`${o.brand} — ${o.item.split(' ').slice(-3).join(' ')}`, `
+    <div class="space-y-4">
+      <div class="flex items-center gap-2">${catBadge(o.category)} ${riskBadge(o.counterfeitRisk)}
+        <span class="text-xs text-gray-500 dark:text-gray-400">${o.condition}${o.size ? ' · ' + o.size : ''}</span>
+      </div>
+      <p class="text-base font-semibold">${o.item}</p>
+      <div class="grid grid-cols-2 gap-3 text-sm">
+        <div class="bg-gray-50 dark:bg-gray-700 rounded-lg p-3">
+          <p class="text-xs text-gray-500 dark:text-gray-400 mb-1">Buy Price</p>
+          <p class="font-bold text-lg">${fmt(o.buyPrice)}</p>
+          <p class="text-xs text-gray-400">${o.buyPlatform}</p>
+        </div>
+        <div class="bg-indigo-50 dark:bg-indigo-900/30 rounded-lg p-3">
+          <p class="text-xs text-indigo-600 dark:text-indigo-400 mb-1">Floor Price</p>
+          <p class="font-bold text-lg text-indigo-700 dark:text-indigo-300">${fmt(o.floorPrice)}</p>
+          <p class="text-xs text-indigo-500">${o.sellPlatform}</p>
+        </div>
+      </div>
+      <div class="space-y-2 text-sm border-t border-gray-200 dark:border-gray-700 pt-3">
+        <div class="flex justify-between"><span class="text-gray-600 dark:text-gray-300">Buy price</span><span>${fmt(o.buyPrice)}</span></div>
+        <div class="flex justify-between text-gray-400 text-xs"><span>Sell fee (${(o.sellFee*100).toFixed(1)}% on ${o.sellPlatform})</span><span>− ${fmt(Math.round(o.floorPrice * o.sellFee))}</span></div>
+        <div class="flex justify-between text-gray-400 text-xs"><span>Est. taxes</span><span>− ${fmt(o.taxes)}</span></div>
+        <div class="flex justify-between text-gray-400 text-xs"><span>Shipping</span><span>− ${fmt(o.shipping)}</span></div>
+        <hr class="border-gray-200 dark:border-gray-700">
+        <div class="flex justify-between font-bold text-base"><span>Net Profit</span><span class="text-emerald-600 dark:text-emerald-400">+${fmt(net)}</span></div>
+        <div class="flex justify-between text-xs text-gray-400"><span>Gross margin</span><span>${margin}% above buy price</span></div>
+      </div>
+      <p class="text-xs text-gray-400">Detected ${o.addedAt}</p>
+      <div class="flex gap-2 pt-1">
+        <button onclick="toggleWatchlistFromOpp('${o.id}');closeModal()" class="flex-1 flex items-center justify-center gap-2 px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700">
+          <i data-lucide="${o.inWatchlist ? 'bookmark-check' : 'bookmark-plus'}" class="w-4 h-4"></i>${o.inWatchlist ? 'In Watchlist' : 'Add to Watchlist'}
+        </button>
+        <button onclick="closeModal()" class="flex-1 px-3 py-2 text-sm bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">Close</button>
+      </div>
+    </div>`);
+}
+
+function toggleWatchlistFromOpp(id) {
+  const o = S.opportunities.find(x => x.id === id);
+  if (!o) return;
+  o.inWatchlist = !o.inWatchlist;
+  if (o.inWatchlist) {
+    const exists = S.watchlist.some(w => w.id === 'wl_' + id);
+    if (!exists) {
+      S.watchlist.unshift({ id:'wl_'+id, item:o.item, category:o.category, floorPrice:o.floorPrice, alertThreshold:Math.round(o.buyPrice * 0.95), lastSeen:o.buyPrice, trend:'stable', addedAt:'Just now' });
+    }
+  } else {
+    S.watchlist = S.watchlist.filter(w => w.id !== 'wl_' + id);
+  }
+  renderPage();
+}
+
+// ===================== MARKETS =====================
+function marketsHTML() {
+  const itemKeys = Object.keys(MARKET_COMPARISON);
+  const sel = S.selectedMarketItem;
+  const data = MARKET_COMPARISON[sel];
+  const prices = Object.entries(data.prices).filter(([, v]) => v !== null).sort((a, b) => b[1] - a[1]);
+  const allPrices = prices.map(([, v]) => v);
+  const floor = Math.max(...allPrices);
+  const ceiling = Math.min(...allPrices);
+  const avg = Math.round(allPrices.reduce((s, v) => s + v, 0) / allPrices.length);
+
+  const itemSelector = itemKeys.map(k => {
+    const d = MARKET_COMPARISON[k];
+    const active = k === sel;
+    return `<button onclick="setMarketItem('${k}');closeDrops()" class="block w-full text-left px-4 py-2.5 text-sm hover:bg-gray-100 dark:hover:bg-gray-700 ${active ? 'text-indigo-600 dark:text-indigo-400 font-medium' : ''}">
+      <span class="font-medium">${d.name}</span>
+      <span class="ml-2 text-xs text-gray-400">${d.condition}</span>
+    </button>`;
+  }).join('');
+
+  const tableRows = prices.map(([platformId, price], idx) => {
+    const market = MARKETS.find(m => m.id === platformId);
+    const isFloor = price === floor;
+    const diffPct = Math.round((price - floor) / floor * 100);
+    const netSeller = Math.round(price * (1 - (market ? market.fee : 0.10)));
+    return `<tr class="border-b border-gray-100 dark:border-gray-700 last:border-0 hover:bg-gray-50 dark:hover:bg-gray-700/30">
+      <td class="px-4 py-3 text-sm font-medium">${market ? market.name : platformId}</td>
+      <td class="px-4 py-3 text-sm font-semibold">${fmt(price)}</td>
+      <td class="px-4 py-3 text-sm">
+        ${isFloor ? '<span class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30 px-2 py-0.5 rounded">Floor</span>'
+          : `<span class="text-xs ${diffPct < 0 ? 'text-red-500' : 'text-emerald-500'}">${diffPct}%</span>`}
+      </td>
+      <td class="px-4 py-3 text-sm text-gray-500 dark:text-gray-400">${market ? (market.fee * 100).toFixed(1) + '%' : '—'}</td>
+      <td class="px-4 py-3 text-sm font-medium text-emerald-600 dark:text-emerald-400">${fmt(netSeller)}</td>
+      <td class="px-4 py-3">
+        <div class="h-2 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden w-24">
+          <div class="h-2 bg-indigo-500 rounded-full" style="width:${Math.round(price/floor*100)}%"></div>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+
+  const unavailRows = Object.entries(data.prices).filter(([, v]) => v === null).map(([platformId]) => {
+    const market = MARKETS.find(m => m.id === platformId);
+    return `<tr class="border-b border-gray-100 dark:border-gray-700 last:border-0 opacity-40">
+      <td class="px-4 py-3 text-sm">${market ? market.name : platformId}</td>
+      <td class="px-4 py-3 text-sm text-gray-400" colspan="5">Not listed</td>
+    </tr>`;
+  }).join('');
+
+  return `<div class="p-6 max-w-6xl mx-auto">
+    <div class="mb-6">
+      <h1 class="text-2xl font-bold">Markets</h1>
+      <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">Price comparison across all 12 integrated markets · Updated every 15 minutes</p>
+    </div>
+
+    <!-- Item selector -->
+    <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-4 mb-5 flex items-center justify-between gap-4 flex-wrap">
+      <div>
+        <p class="text-xs text-gray-500 dark:text-gray-400 mb-0.5">Viewing item</p>
+        <p class="font-semibold">${data.name}</p>
+        <div class="flex items-center gap-2 mt-1">${catBadge(data.category)}<span class="text-xs text-gray-400">${data.condition}</span></div>
+      </div>
+      <div class="relative">
+        <button onclick="toggleDrop(event,'drop-market-item')" class="flex items-center gap-2 px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700">
+          <i data-lucide="chevrons-up-down" class="w-4 h-4"></i>Change Item
+        </button>
+        <div id="drop-market-item" data-drop class="right-0 top-11 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg py-1 w-96 divide-y divide-gray-100 dark:divide-gray-700">${itemSelector}</div>
+      </div>
+    </div>
+
+    <!-- Summary cards -->
+    <div class="grid grid-cols-3 gap-4 mb-5">
+      <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-4 text-center">
+        <p class="text-xs text-gray-500 dark:text-gray-400 mb-1">Floor Price</p>
+        <p class="text-2xl font-bold text-indigo-600 dark:text-indigo-400">${fmt(floor)}</p>
+        <p class="text-xs text-gray-400 mt-0.5">Highest market price</p>
+      </div>
+      <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-4 text-center">
+        <p class="text-xs text-gray-500 dark:text-gray-400 mb-1">Market Average</p>
+        <p class="text-2xl font-bold">${fmt(avg)}</p>
+        <p class="text-xs text-gray-400 mt-0.5">Across ${prices.length} active listings</p>
+      </div>
+      <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-4 text-center">
+        <p class="text-xs text-gray-500 dark:text-gray-400 mb-1">Best Buy Price</p>
+        <p class="text-2xl font-bold text-emerald-600 dark:text-emerald-400">${fmt(ceiling)}</p>
+        <p class="text-xs text-gray-400 mt-0.5">Lowest market price</p>
+      </div>
+    </div>
+
+    <!-- Price table -->
+    <div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+      <div class="px-4 py-3 border-b border-gray-200 dark:border-gray-700">
+        <h2 class="font-semibold flex items-center gap-2"><i data-lucide="list" class="w-4 h-4 text-indigo-500"></i>Platform Breakdown</h2>
+      </div>
+      <table class="w-full">
+        <thead>
+          <tr class="text-xs text-gray-400 dark:text-gray-500 border-b border-gray-100 dark:border-gray-700">
+            <th class="px-4 py-2.5 text-left font-medium">Platform</th>
+            <th class="px-4 py-2.5 text-left font-medium">Listed Price</th>
+            <th class="px-4 py-2.5 text-left font-medium">vs. Floor</th>
+            <th class="px-4 py-2.5 text-left font-medium">Sell Fee</th>
+            <th class="px-4 py-2.5 text-left font-medium">Net to Seller</th>
+            <th class="px-4 py-2.5 text-left font-medium">Price Bar</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${tableRows}
+          ${unavailRows}
+        </tbody>
+      </table>
+      <div class="px-4 py-3 border-t border-gray-100 dark:border-gray-700 text-xs text-gray-400 dark:text-gray-500">
+        Floor price = highest available listing. Net to seller deducts platform fee only; taxes and shipping extra.
+      </div>
+    </div>
+  </div>`;
+}
+
+function afterMarkets() {}
+function setMarketItem(key) { S.selectedMarketItem = key; renderPage(); }
+
+// ===================== ALERTS =====================
+function alertsHTML() {
+  let alerts = S.alerts;
+  if (S.alertFilter === 'unread') alerts = alerts.filter(a => a.unread);
+  if (S.alertCat !== 'all') alerts = alerts.filter(a => a.category === S.alertCat);
+
+  const filterBtns = ['all','unread'].map(f => {
+    const active = S.alertFilter === f;
+    return `<button onclick="setAlertFilter('${f}')" class="px-3 py-1.5 text-sm rounded-lg ${active ? 'bg-indigo-600 text-white' : 'border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'}">${f === 'all' ? 'All' : 'Unread'}</button>`;
+  }).join('');
+
+  const catBtns = ['all','watches','sneakers','cards'].map(c => {
+    const active = S.alertCat === c;
+    return `<button onclick="setAlertCat('${c}')" class="px-3 py-1.5 text-sm rounded-lg ${active ? 'bg-indigo-600 text-white' : 'border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'}">${c === 'all' ? 'All Categories' : c.charAt(0).toUpperCase()+c.slice(1)}</button>`;
+  }).join('');
+
+  const unreadCount = S.alerts.filter(a => a.unread).length;
+
+  const cards = alerts.length === 0
+    ? `<div class="text-center py-16 text-gray-400 dark:text-gray-500">
+        <i data-lucide="bell-off" class="w-12 h-12 mx-auto mb-4 opacity-40"></i>
+        <p class="font-medium text-gray-500 dark:text-gray-400">No alerts match your filter</p>
+      </div>`
+    : alerts.map(a => {
+        const margin = Math.round((a.floorPrice - a.buyPrice) / a.floorPrice * 100);
+        return `<div class="bg-white dark:bg-gray-800 rounded-xl border ${a.unread ? 'border-indigo-200 dark:border-indigo-700' : 'border-gray-200 dark:border-gray-700'} p-4">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex items-start gap-3 min-w-0">
+              ${a.unread ? '<div class="w-2 h-2 bg-indigo-500 rounded-full mt-1.5 shrink-0"></div>' : '<div class="w-2 h-2 rounded-full mt-1.5 shrink-0"></div>'}
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap mb-1">
+                  ${catBadge(a.category)}
+                  <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300">${a.belowFloor.toFixed(1)}% below floor</span>
+                  ${a.counterfeit ? '<span class="flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-300"><i data-lucide="alert-triangle" class="w-3 h-3"></i>Counterfeit Risk</span>' : ''}
+                </div>
+                <p class="font-semibold text-sm">${a.item}</p>
+                <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                  Found on <span class="font-medium">${a.platform}</span> at <span class="font-semibold">${fmt(a.buyPrice)}</span>
+                  <span class="mx-1">·</span>Floor: <span class="font-semibold text-indigo-600 dark:text-indigo-400">${fmt(a.floorPrice)}</span>
+                  <span class="mx-1">·</span><span class="text-gray-400">${a.time}</span>
+                </p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              ${a.unread ? `<button onclick="markAlertRead('${a.id}')" class="text-xs text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">Mark read</button>` : ''}
+              <button onclick="viewAlertDetail('${a.id}')" class="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">
+                <i data-lucide="external-link" class="w-3 h-3"></i>View Listing
+              </button>
+            </div>
+          </div>
+        </div>`;
+      }).join('');
+
+  return `<div class="p-6 max-w-4xl mx-auto">
+    <div class="flex items-center justify-between mb-6">
+      <div>
+        <h1 class="text-2xl font-bold">Alerts</h1>
+        <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">Push notifications for listings ≥20% below market floor</p>
+      </div>
+      ${unreadCount > 0 ? `<button onclick="markAllAlertsRead()" class="flex items-center gap-2 px-3 py-1.5 text-sm border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700">
+        <i data-lucide="check-check" class="w-4 h-4"></i>Mark all read
+      </button>` : ''}
+    </div>
+    <div class="flex items-center gap-2 mb-4 flex-wrap">
+      ${filterBtns}
+      <div class="w-px h-5 bg-gray-300 dark:bg-gray-600 mx-1"></div>
+      ${catBtns}
+    </div>
+    <div class="space-y-3">${cards}</div>
+    ${alerts.length > 0 ? `<p class="mt-4 text-xs text-center text-gray-400 dark:text-gray-500">Showing ${alerts.length} of ${S.alerts.length} alerts · Nexus-Vault monitors 12 markets in real time</p>` : ''}
+  </div>`;
+}
+
+function afterAlerts() {}
+function setAlertFilter(f) { S.alertFilter = f; renderPage(); }
+function setAlertCat(c) { S.alertCat = c; renderPage(); }
+
+function markAlertRead(id) {
+  const a = S.alerts.find(x => x.id === id);
+  if (a) { a.unread = false; }
+  const n = S.notifications.find(n => n.id === 'n' + id.replace('a',''));
+  if (n) n.unread = false;
+  renderSidebar();
+  renderNotifications();
+  renderPage();
+}
+
+function markAllAlertsRead() {
+  S.alerts.forEach(a => a.unread = false);
+  S.notifications.forEach(n => n.unread = false);
+  renderSidebar();
+  renderNotifications();
+  renderPage();
+}
+
+function viewAlertDetail(id) {
+  const a = S.alerts.find(x => x.id === id);
+  if (!a) return;
+  const net = Math.round(a.floorPrice * 0.905 - a.buyPrice - Math.round(a.buyPrice * 0.08) - 30);
+  modal('Alert Detail', `<div class="space-y-4">
+    <div class="flex items-center gap-2">${catBadge(a.category)}
+      <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300">${a.belowFloor.toFixed(1)}% below floor</span>
+    </div>
+    <p class="font-semibold text-base">${a.item}</p>
+    ${a.counterfeit ? `<div class="p-3 bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800 rounded-lg flex items-start gap-2">
+      <i data-lucide="alert-triangle" class="w-4 h-4 text-orange-600 shrink-0 mt-0.5"></i>
+      <p class="text-sm text-orange-700 dark:text-orange-300">High counterfeit risk flagged by AI. Verify authenticity before purchase.</p>
+    </div>` : ''}
+    <div class="grid grid-cols-2 gap-3 text-sm">
+      <div class="bg-gray-50 dark:bg-gray-700 rounded-lg p-3">
+        <p class="text-xs text-gray-400 mb-1">Listed on ${a.platform}</p>
+        <p class="font-bold text-lg">${fmt(a.buyPrice)}</p>
+      </div>
+      <div class="bg-indigo-50 dark:bg-indigo-900/30 rounded-lg p-3">
+        <p class="text-xs text-indigo-500 mb-1">Market Floor</p>
+        <p class="font-bold text-lg text-indigo-600 dark:text-indigo-400">${fmt(a.floorPrice)}</p>
+      </div>
+    </div>
+    <div class="flex justify-between text-sm font-bold border-t border-gray-200 dark:border-gray-700 pt-3">
+      <span>Est. Net Profit</span>
+      <span class="text-emerald-600 dark:text-emerald-400">${net > 0 ? '+' + fmt(net) : 'N/A'}</span>
+    </div>
+    <p class="text-xs text-gray-400">Detected ${a.time}</p>
+    <div class="flex gap-2">
+      <button onclick="closeModal()" class="flex-1 px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700">Close</button>
+      <button onclick="closeModal();go('opportunities')" class="flex-1 px-3 py-2 text-sm bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">View Opportunity</button>
+    </div>
+  </div>`);
+}
+
+// ===================== WATCHLIST =====================
+function watchlistHTML() {
+  const items = S.watchlist;
+
+  const cards = items.length === 0
+    ? `<div class="text-center py-16 text-gray-400 dark:text-gray-500 col-span-full">
+        <i data-lucide="bookmark" class="w-12 h-12 mx-auto mb-4 opacity-40"></i>
+        <h3 class="text-lg font-medium text-gray-500 dark:text-gray-400 mb-1">No items in watchlist</h3>
+        <p class="text-sm">Scan an item or add from Opportunities to start tracking</p>
+        <button onclick="go('scanner')" class="mt-4 px-4 py-2 text-sm bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 inline-flex items-center gap-2"><i data-lucide="scan-line" class="w-4 h-4"></i>Open Scanner</button>
+      </div>`
+    : items.map(w => {
+        const atFloor = w.lastSeen >= w.alertThreshold;
+        const pctOff = Math.round((w.floorPrice - w.alertThreshold) / w.floorPrice * 100);
+        const lastVsFloor = Math.round((w.lastSeen - w.floorPrice) / w.floorPrice * 100);
+        return `<div class="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5">
+          <div class="flex items-start justify-between gap-2 mb-3">
+            <div class="flex items-center gap-2">${catBadge(w.category)}</div>
+            <button onclick="removeFromWatchlist('${w.id}')" class="p-1 rounded hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-400 hover:text-red-500" title="Remove"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+          </div>
+          <p class="text-sm font-semibold leading-snug mb-3">${w.item}</p>
+          <div class="grid grid-cols-2 gap-3 text-xs mb-3">
+            <div>
+              <p class="text-gray-400 mb-0.5">Floor Price</p>
+              <p class="font-bold text-base">${fmt(w.floorPrice)}</p>
+              <div class="flex items-center gap-1 mt-0.5">${trendIcon(w.trend)}<span class="text-gray-400">${lastVsFloor > 0 ? '+' : ''}${lastVsFloor}% vs floor</span></div>
+            </div>
+            <div>
+              <p class="text-gray-400 mb-0.5">Alert Threshold</p>
+              <p class="font-bold text-base text-amber-600 dark:text-amber-400">${fmt(w.alertThreshold)}</p>
+              <p class="text-gray-400">${pctOff}% below floor</p>
+            </div>
+          </div>
+          <div class="mb-3">
+            <div class="flex justify-between text-xs text-gray-400 mb-1">
+              <span>Last seen: ${fmt(w.lastSeen)}</span>
+              <span>${atFloor ? 'Above threshold' : 'Below threshold'}</span>
+            </div>
+            <div class="h-2 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
+              <div class="h-2 ${atFloor ? 'bg-emerald-500' : 'bg-amber-500'} rounded-full transition-all" style="width:${Math.min(100, Math.round(w.lastSeen/w.floorPrice*100))}%"></div>
+            </div>
+          </div>
+          <div class="flex items-center justify-between text-xs text-gray-400 mb-3">
+            <span>Added ${w.addedAt}</span>
+            ${!atFloor ? '<span class="flex items-center gap-1 text-amber-600 dark:text-amber-400"><i data-lucide="bell-ring" class="w-3 h-3"></i>Alert active</span>' : '<span class="text-gray-400">Monitoring...</span>'}
+          </div>
+          <button onclick="openSetThreshold('${w.id}')" class="w-full flex items-center justify-center gap-2 px-3 py-1.5 text-xs border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700">
+            <i data-lucide="settings-2" class="w-3.5 h-3.5"></i>Set Alert Threshold
+          </button>
+        </div>`;
+      }).join('');
+
+  return `<div class="p-6 max-w-6xl mx-auto">
+    <div class="flex items-center justify-between mb-6">
+      <div>
+        <h1 class="text-2xl font-bold">Watchlist</h1>
+        <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">Track items and receive alerts when prices hit your threshold</p>
+      </div>
+      <button onclick="go('scanner')" class="flex items-center gap-2 px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700">
+        <i data-lucide="plus" class="w-4 h-4"></i>Add via Scanner
+      </button>
+    </div>
+    ${items.length > 0 ? `<div class="mb-4 p-3 bg-indigo-50 dark:bg-indigo-900/20 rounded-lg flex items-center gap-2">
+      <i data-lucide="info" class="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0"></i>
+      <p class="text-sm text-indigo-700 dark:text-indigo-300">You'll receive a push notification when any item is listed ${'>'}20% below its market floor, or below your custom alert threshold.</p>
+    </div>` : ''}
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">${cards}</div>
+  </div>`;
+}
+
+function afterWatchlist() {}
+
+function removeFromWatchlist(id) {
+  S.watchlist = S.watchlist.filter(w => w.id !== id);
+  // sync back to opportunities
+  const oppId = id.startsWith('wl_') ? id.replace('wl_', '') : null;
+  if (oppId) {
+    const o = S.opportunities.find(x => x.id === oppId);
+    if (o) o.inWatchlist = false;
+  }
+  renderPage();
+}
+
+function openSetThreshold(id) {
+  const w = S.watchlist.find(x => x.id === id);
+  if (!w) return;
+  modal('Set Alert Threshold', `<div class="space-y-4">
+    <p class="text-sm text-gray-600 dark:text-gray-300">${w.item}</p>
+    <div class="grid grid-cols-2 gap-3 text-sm">
+      <div class="bg-gray-50 dark:bg-gray-700 rounded-lg p-3">
+        <p class="text-xs text-gray-400 mb-1">Market Floor</p>
+        <p class="font-bold">${fmt(w.floorPrice)}</p>
+      </div>
+      <div class="bg-gray-50 dark:bg-gray-700 rounded-lg p-3">
+        <p class="text-xs text-gray-400 mb-1">Current Threshold</p>
+        <p class="font-bold text-amber-600 dark:text-amber-400">${fmt(w.alertThreshold)}</p>
+      </div>
+    </div>
+    <div>
+      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Alert me when price drops below</label>
+      <div class="flex items-center gap-2">
+        <span class="text-gray-500">$</span>
+        <input id="m-threshold" type="number" value="${w.alertThreshold}" min="1"
+          class="flex-1 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm bg-white dark:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+      </div>
+      <p class="text-xs text-gray-400 mt-1">Recommended: ${fmt(Math.round(w.floorPrice * 0.8))} (20% below floor)</p>
+    </div>
+    <div class="flex justify-end gap-2">
+      <button onclick="closeModal()" class="px-4 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700">Cancel</button>
+      <button onclick="saveThreshold('${id}')" class="px-4 py-2 text-sm bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">Save Alert</button>
+    </div>
+  </div>`);
+}
+
+function saveThreshold(id) {
+  const val = parseInt(document.getElementById('m-threshold').value, 10);
+  if (!val || val < 1) return;
+  const w = S.watchlist.find(x => x.id === id);
+  if (w) w.alertThreshold = val;
+  closeModal();
+  renderPage();
+}
+
+// ===================== EVENT BINDINGS =====================
+document.addEventListener('DOMContentLoaded', () => {
+  renderSidebar();
+  renderHeader();
+  renderPage();
+
+  document.getElementById('btn-theme').addEventListener('click', toggleTheme);
+  document.getElementById('btn-notif').addEventListener('click', e => toggleDrop(e, 'drop-notif'));
+  document.getElementById('btn-user').addEventListener('click', e => toggleDrop(e, 'drop-user'));
+  document.getElementById('btn-notif-read').addEventListener('click', e => {
+    e.stopPropagation();
+    S.notifications = S.notifications.map(n => ({ ...n, unread: false }));
+    renderNotifications();
+    renderSidebar();
+  });
+
+  document.getElementById('modal-bg').addEventListener('click', e => { if (e.target === e.currentTarget) closeModal(); });
+  document.addEventListener('click', closeDrops);
+
+  document.getElementById('sidebar-nav').addEventListener('click', e => {
+    const btn = e.target.closest('[data-nav]');
+    if (!btn) return;
+    go(btn.getAttribute('data-nav'));
+  });
+});
+</script>
+</body>
+</html>
